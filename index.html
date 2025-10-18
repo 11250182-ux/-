@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>オンライン</title>
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1619083744639789"
+     crossorigin="anonymous"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'M PLUS Rounded 1c', sans-serif;
+            touch-action: none; /* ダブルタップによるズームを無効化 */
+        }
+        .touch-button {
+            transition: background-color 0.2s, transform 0.1s;
+        }
+        .touch-button:active {
+            transform: scale(0.95);
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-white">
+    <div class="flex justify-center items-start min-h-screen w-full pt-4">
+
+        <!-- 左側の広告エリア -->
+        <aside class="w-48 p-4 hidden lg:block sticky top-4">
+             <div class="bg-gray-800/50 w-full h-[600px] rounded-lg flex flex-col items-center justify-center text-gray-500 border border-gray-700">
+                <span class="text-sm">広告</span>
+                <!-- TODO: ここにAdSenseの広告ユニットコードを貼り付けてください -->
+            </div>
+        </aside>
+
+        <!-- ゲームコンテンツ -->
+        <main class="w-full max-w-4xl mx-auto p-4 flex-shrink-0">
+            <h1 class="text-4xl md:text-5xl font-bold text-center mb-6 text-cyan-400">テトリスオンライン</h1>
+            <div class="flex flex-col md:flex-row justify-center gap-6">
+
+                <!-- ゲームボード -->
+                <div class="relative">
+                    <canvas id="gameCanvas" class="bg-gray-800 rounded-lg shadow-2xl"></canvas>
+                    <div id="gameOverOverlay" class="absolute inset-0 bg-black bg-opacity-70 flex-col items-center justify-center rounded-lg hidden">
+                        <p class="text-5xl font-bold text-red-500 mb-4">ゲームオーバー</p>
+                        <button id="restartButton" class="px-8 py-4 bg-cyan-500 hover:bg-cyan-600 text-white font-bold rounded-lg text-xl transition-colors">もう一度プレイ</button>
+                    </div>
+                </div>
+
+                <!-- サイドパネル -->
+                <div class="w-full md:w-48 flex flex-col gap-6">
+                    <!-- スコア -->
+                    <div class="bg-gray-800 p-4 rounded-lg shadow-lg text-center">
+                        <h2 class="text-lg font-bold text-cyan-400 mb-2">スコア</h2>
+                        <p id="score" class="text-3xl font-bold">0</p>
+                    </div>
+                    <!-- 次のブロック -->
+                    <div class="bg-gray-800 p-4 rounded-lg shadow-lg text-center">
+                        <h2 class="text-lg font-bold text-cyan-400 mb-2">次</h2>
+                        <canvas id="nextCanvas" class="mx-auto"></canvas>
+                    </div>
+                    <!-- 操作方法 -->
+                    <div class="bg-gray-800 p-4 rounded-lg shadow-lg text-left hidden md:block">
+                        <h2 class="text-lg font-bold text-cyan-400 mb-2">操作方法</h2>
+                        <ul class="text-sm space-y-1">
+                            <li><span class="font-bold text-cyan-300">← →</span> : 移動</li>
+                            <li><span class="font-bold text-cyan-300">↑</span> : 回転</li>
+                            <li><span class="font-bold text-cyan-300">↓</span> : 高速落下</li>
+                            <li><span class="font-bold text-cyan-300">スペース</span> : 一気に落下</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            <!-- モバイル用操作ボタン -->
+            <div class="md:hidden mt-6">
+                <div class="flex justify-between items-center w-full max-w-sm mx-auto">
+                     <button id="leftButton" class="touch-button bg-gray-700 w-20 h-20 rounded-full flex items-center justify-center text-4xl">←</button>
+                     <div class="flex flex-col gap-4">
+                        <button id="rotateButton" class="touch-button bg-gray-700 w-20 h-20 rounded-full flex items-center justify-center text-3xl">↻</button>
+                        <button id="downButton" class="touch-button bg-gray-700 w-20 h-20 rounded-full flex items-center justify-center text-4xl">↓</button>
+                    </div>
+                     <button id="rightButton" class="touch-button bg-gray-700 w-20 h-20 rounded-full flex items-center justify-center text-4xl">→</button>
+                </div>
+                <div class="mt-4 flex justify-center">
+                     <button id="dropButton" class="touch-button bg-gray-600 w-full max-w-xs h-16 rounded-lg flex items-center justify-center text-2xl">一気に落下</button>
+                </div>
+            </div>
+        </main>
+
+        <!-- 右側の広告エリア -->
+        <aside class="w-48 p-4 hidden lg:block sticky top-4">
+            <div class="bg-gray-800/50 w-full h-[600px] rounded-lg flex flex-col items-center justify-center text-gray-500 border border-gray-700">
+                <span class="text-sm">広告</span>
+                <!-- TODO: ここにAdSenseの広告ユニットコードを貼り付けてください -->
+            </div>
+        </aside>
+
+    </div>
+
+<script>
+    // DOM要素の取得
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const nextCanvas = document.getElementById('nextCanvas');
+    const nextCtx = nextCanvas.getContext('2d');
+    const scoreElement = document.getElementById('score');
+    const gameOverOverlay = document.getElementById('gameOverOverlay');
+    const restartButton = document.getElementById('restartButton');
+
+    // モバイル用ボタン
+    const leftButton = document.getElementById('leftButton');
+    const rightButton = document.getElementById('rightButton');
+    const rotateButton = document.getElementById('rotateButton');
+    const downButton = document.getElementById('downButton');
+    const dropButton = document.getElementById('dropButton');
+
+
+    // ゲーム設定
+    const COLS = 10;
+    const ROWS = 20;
+    const BLOCK_SIZE = 30; // PC用
+    const MOBILE_BLOCK_SIZE = Math.floor((window.innerWidth - 80) / COLS); // モバイル用
+    const finalBlockSize = window.innerWidth < 768 ? MOBILE_BLOCK_SIZE : BLOCK_SIZE;
+
+    // キャンバスのサイズ設定
+    canvas.width = COLS * finalBlockSize;
+    canvas.height = ROWS * finalBlockSize;
+    ctx.scale(finalBlockSize, finalBlockSize);
+
+    nextCanvas.width = 4 * finalBlockSize;
+    nextCanvas.height = 4 * finalBlockSize;
+    nextCtx.scale(finalBlockSize, finalBlockSize);
+
+    // ブロックの形状と色
+    const COLORS = [
+        null,
+        '#FF0D72', // T
+        '#0DC2FF', // I
+        '#0DFF72', // O
+        '#F538FF', // L
+        '#FF8E0D', // J
+        '#FFE138', // S
+        '#3877FF', // Z
+    ];
+
+    const SHAPES = [
+        [], // 空
+        [[1, 1, 1], [0, 1, 0]], // T
+        [[2, 2, 2, 2]], // I
+        [[3, 3], [3, 3]], // O
+        [[0, 0, 4], [4, 4, 4]], // L
+        [[5, 0, 0], [5, 5, 5]], // J
+        [[0, 6, 6], [6, 6, 0]], // S
+        [[7, 7, 0], [0, 7, 7]], // Z
+    ];
+
+    let board = createBoard();
+    let currentPiece;
+    let nextPiece;
+    let score = 0;
+    let gameOver = false;
+    let dropCounter = 0;
+    let dropInterval = 1000; // 1秒ごとに落下
+    let lastTime = 0;
+
+    // 盤面を作成
+    function createBoard() {
+        return Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+    }
+
+    // 新しいピースを作成
+    function createPiece(matrix, pos) {
+        return { matrix, pos };
+    }
+
+    // ランダムなピースを生成
+    function resetPiece() {
+        const shapeIndex = Math.floor(Math.random() * (SHAPES.length - 1)) + 1;
+        const matrix = SHAPES[shapeIndex];
+        const piece = createPiece(matrix, { x: Math.floor(COLS / 2) - Math.floor(matrix[0].length / 2), y: 0 });
+
+        if (checkCollision(board, piece)) {
+            gameOver = true;
+        }
+
+        return piece;
+    }
+
+    // 衝突判定
+    function checkCollision(board, piece) {
+        const { matrix, pos } = piece;
+        for (let y = 0; y < matrix.length; y++) {
+            for (let x = 0; x < matrix[y].length; x++) {
+                if (matrix[y][x] !== 0 &&
+                    (board[y + pos.y] && board[y + pos.y][x + pos.x]) !== 0) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    // 盤面にピースを固定
+    function merge(board, piece) {
+        piece.matrix.forEach((row, y) => {
+            row.forEach((value, x) => {
+                if (value !== 0) {
+                    board[y + piece.pos.y][x + piece.pos.x] = value;
+                }
+            });
+        });
+    }
+
+    // 行が揃ったかチェックし、削除
+    function clearLines() {
+        let linesCleared = 0;
+        outer: for (let y = board.length - 1; y > 0; --y) {
+            for (let x = 0; x < board[y].length; ++x) {
+                if (board[y][x] === 0) {
+                    continue outer;
+                }
+            }
+            const row = board.splice(y, 1)[0].fill(0);
+            board.unshift(row);
+            ++y;
+            linesCleared++;
+        }
+        if (linesCleared > 0) {
+            // スコア計算
+            const points = [0, 100, 300, 500, 800];
+            score += points[linesCleared];
+            scoreElement.innerText = score;
+            // 落下速度を上げる
+            dropInterval *= 0.95;
+        }
+    }
+
+    // ピースを下に移動
+    function pieceDrop() {
+        currentPiece.pos.y++;
+        if (checkCollision(board, currentPiece)) {
+            currentPiece.pos.y--;
+            merge(board, currentPiece);
+            clearLines();
+            currentPiece = nextPiece;
+            nextPiece = resetPiece();
+            drawNextPiece();
+        }
+        dropCounter = 0;
+    }
+
+    // ピースを左右に移動
+    function pieceMove(dir) {
+        currentPiece.pos.x += dir;
+        if (checkCollision(board, currentPiece)) {
+            currentPiece.pos.x -= dir;
+        }
+    }
+
+    // ピースを回転
+    function rotate(matrix, dir) {
+        // 行と列を入れ替える「転置」処理
+        const transposed = matrix[0].map((_, colIndex) => matrix.map(row => row[colIndex]));
+
+        // dir > 0 (時計回り) の場合は、転置した行列の各行を反転させる
+        if (dir > 0) {
+            return transposed.map(row => row.reverse());
+        }
+        
+        // dir < 0 (反時計回り) の場合は、転置した行列の行の並び自体を反転させる
+        return transposed.reverse();
+    }
+    
+    function pieceRotate() {
+        const pos = currentPiece.pos.x;
+        let offset = 1;
+        const rotatedMatrix = rotate(currentPiece.matrix, 1);
+        currentPiece.matrix = rotatedMatrix;
+
+        while (checkCollision(board, currentPiece)) {
+            currentPiece.pos.x += offset;
+            offset = -(offset + (offset > 0 ? 1 : -1));
+            if (offset > currentPiece.matrix[0].length) {
+                currentPiece.matrix = rotate(currentPiece.matrix, -1); // 回転を戻す
+                currentPiece.pos.x = pos;
+                return;
+            }
+        }
+    }
+
+    // 一気に落下
+    function hardDrop() {
+        while (!checkCollision(board, currentPiece)) {
+            currentPiece.pos.y++;
+        }
+        currentPiece.pos.y--;
+        pieceDrop();
+    }
+
+    // 描画処理
+    function draw() {
+        // 盤面をクリア
+        ctx.fillStyle = '#111827'; // Tailwind gray-900
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        
+        // 盤面を描画
+        drawMatrix(ctx, board, { x: 0, y: 0 });
+        // 現在のピースを描画
+        drawMatrix(ctx, currentPiece.matrix, currentPiece.pos);
+    }
+
+    function drawMatrix(context, matrix, offset) {
+        matrix.forEach((row, y) => {
+            row.forEach((value, x) => {
+                if (value !== 0) {
+                    context.fillStyle = COLORS[value];
+                    context.fillRect(x + offset.x, y + offset.y, 1, 1);
+                    context.strokeStyle = '#111827';
+                    context.lineWidth = 0.1;
+                    context.strokeRect(x + offset.x, y + offset.y, 1, 1);
+                }
+            });
+        });
+    }
+
+    function drawNextPiece() {
+        nextCtx.fillStyle = '#1f2937'; // Tailwind gray-800
+        nextCtx.fillRect(0, 0, nextCanvas.width, nextCanvas.height);
+        const matrix = nextPiece.matrix;
+        const offsetX = (4 - matrix[0].length) / 2;
+        const offsetY = (4 - matrix.length) / 2;
+        drawMatrix(nextCtx, matrix, {x: offsetX, y: offsetY});
+    }
+
+    // ゲームループ
+    function update(time = 0) {
+        if (gameOver) {
+            gameOverOverlay.style.display = 'flex';
+            return;
+        }
+
+        const deltaTime = time - lastTime;
+        lastTime = time;
+
+        dropCounter += deltaTime;
+        if (dropCounter > dropInterval) {
+            pieceDrop();
+        }
+
+        draw();
+        requestAnimationFrame(update);
+    }
+    
+    // ゲーム開始処理
+    function startGame() {
+        board = createBoard();
+        score = 0;
+        scoreElement.innerText = score;
+        dropInterval = 1000;
+        gameOver = false;
+        gameOverOverlay.style.display = 'none';
+
+        currentPiece = resetPiece();
+        nextPiece = resetPiece();
+        drawNextPiece();
+        update();
+    }
+
+    // キーボード操作
+    document.addEventListener('keydown', event => {
+        if(gameOver) return;
+        
+        if (event.key === 'ArrowLeft') {
+            pieceMove(-1);
+        } else if (event.key === 'ArrowRight') {
+            pieceMove(1);
+        } else if (event.key === 'ArrowDown') {
+            pieceDrop();
+        } else if (event.key === 'ArrowUp') {
+            pieceRotate();
+        } else if (event.key === ' ') {
+            event.preventDefault(); // ページスクロールを防ぐ
+            hardDrop();
+        }
+    });
+
+    // モバイル用ボタン操作
+    leftButton.addEventListener('click', () => pieceMove(-1));
+    rightButton.addEventListener('click', () => pieceMove(1));
+    rotateButton.addEventListener('click', () => pieceRotate());
+    downButton.addEventListener('click', () => pieceDrop());
+    dropButton.addEventListener('click', () => hardDrop());
+
+
+    restartButton.addEventListener('click', startGame);
+
+    // ゲーム開始
+    startGame();
+</script>
+</body>
+</html>
+
